@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: python -m unittest
-      - run: python alerts.py ${{ inputs.test && 'test ' + inputs.only || '' }}
+      - run: python alerts.py ${{ inputs.test && format('test {0}', inputs.only) || '' }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
