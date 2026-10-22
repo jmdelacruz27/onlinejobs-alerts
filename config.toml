@@ -5,4 +5,4 @@ include = [
   "CRM", "ERP", "tech VA", "website builder", "website developer", "automation",
 ]
 exclude = ["cold caller", "cold calling", "sales closer", "appointment setter", "lead generation"]
-notify = ["discord"]   # idagdag ang "telegram" kapag handa na ang secrets
+notify = ["telegram", "discord"]
