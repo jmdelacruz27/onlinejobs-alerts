@@ -89,9 +89,9 @@ def discord(j):
     _post(os.environ["DISCORD_WEBHOOK_URL"], json.dumps({"content": _msg(j)}).encode())
 
 
-def send_test(cfg, senders):
+def send_test(cfg, senders, only=None):
     j = {"title": "TEST: job alerts working", "rate": "n/a", "posted": "now", "url": BASE}
-    for ch in cfg["notify"]:
+    for ch in [only] if only else cfg["notify"]:
         senders[ch](j)
 
 
@@ -101,8 +101,8 @@ def main():
     jobs = parse(urllib.request.urlopen(req, timeout=30).read().decode("utf8"))
     state = json.loads(STATE.read_text()) if STATE.exists() else None
     senders = {"telegram": telegram, "discord": discord}
-    if sys.argv[1:] == ["test"]:
-        return send_test(cfg, senders)
+    if sys.argv[1:2] == ["test"]:
+        return send_test(cfg, senders, (sys.argv[2:] or [None])[0])
     new = process(jobs, state, cfg, senders)
     STATE.write_text(json.dumps(new))
 

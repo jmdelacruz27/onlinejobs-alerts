@@ -90,6 +90,12 @@ class SendTest(unittest.TestCase):
         alerts.send_test(CFG, senders)
         self.assertEqual(sorted(c for c, _ in got), ["discord", "telegram"])
 
+    def test_send_test_single_channel(self):
+        got = []
+        senders = {c: (lambda j, c=c: got.append(c)) for c in CFG["notify"]}
+        alerts.send_test(CFG, senders, only="discord")
+        self.assertEqual(got, ["discord"])
+
 
 if __name__ == "__main__":
     unittest.main()
