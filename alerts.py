@@ -71,7 +71,7 @@ def process(jobs, state, cfg, senders):
 
 
 def _post(url, data):
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "User-Agent": "onlinejobs-alerts/1.0"})
     urllib.request.urlopen(req, timeout=20).read()
 
 
