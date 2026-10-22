@@ -1,8 +1,21 @@
 # Edit lang ito para baguhin ang alerts. Hindi case-sensitive; buong salita ang hinahanap.
+# include: sapat na ang isa sa mga ito.
 include = [
-  "executive assistant", "virtual assistant", "operations", "admin", "administrative", "QA", "tester",
-  "software testing", "customer support", "project coordinator", "Notion", "ClickUp",
-  "CRM", "ERP", "tech VA", "website builder", "website developer", "automation",
+  # IT / CS
+  "software developer", "software engineer", "web developer", "website developer",
+  "full stack", "frontend", "backend", "python", "javascript", "react", "node",
+  "QA", "tester", "software testing", "devops", "data analyst", "IT support",
+  "helpdesk", "systems administrator", "cybersecurity",
+  # Tech VA / AI / automation
+  "automation", "n8n", "Zapier", "Make.com", "GPT", "prompt engineer",
+  "chatbot", "LLM", "no-code", "workflow",
+  # EA
+  "executive assistant", "EA",
 ]
-exclude = ["cold caller", "cold calling", "sales closer", "appointment setter", "lead generation"]
+# all_of: dapat NAROON LAHAT ng salita sa isang grupo.
+all_of = [["tech VA", "AI"]]
+exclude = [
+  "cold caller", "cold calling", "sales closer", "appointment setter", "lead generation",
+  "inside sales", "video editor", "bookkeeper", "graphic designer",
+]
 notify = ["telegram", "discord"]

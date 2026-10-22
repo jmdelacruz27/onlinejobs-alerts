@@ -47,7 +47,9 @@ def _has(words, text):
 
 
 def matches(job, cfg):
-    return _has(cfg["include"], job["text"]) and not _has(cfg["exclude"], job["text"])
+    t = job["text"]
+    wanted = _has(cfg["include"], t) or any(all(_has([w], t) for w in g) for g in cfg.get("all_of", []))
+    return wanted and not _has(cfg["exclude"], t)
 
 
 def process(jobs, state, cfg, senders):

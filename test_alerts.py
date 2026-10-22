@@ -45,6 +45,21 @@ class Filter(unittest.TestCase):
         self.assertTrue(alerts.matches(job("1", "QA Tester"), CFG))
 
 
+class AllOf(unittest.TestCase):
+    CFG2 = {"include": ["python"], "all_of": [["tech VA", "AI"]], "exclude": ["cold caller"]}
+
+    def test_all_words_present_matches(self):
+        self.assertTrue(alerts.matches(job("1", "Tech VA", "uses AI tools"), self.CFG2))
+
+    def test_only_one_word_does_not_match(self):
+        self.assertFalse(alerts.matches(job("1", "Tech VA", "spreadsheets"), self.CFG2))
+        self.assertFalse(alerts.matches(job("1", "Video editor", "AI tools"), self.CFG2))
+
+    def test_include_still_works_and_exclude_still_wins(self):
+        self.assertTrue(alerts.matches(job("1", "Python dev"), self.CFG2))
+        self.assertFalse(alerts.matches(job("1", "Tech VA", "AI cold caller"), self.CFG2))
+
+
 class Process(unittest.TestCase):
     def setUp(self):
         self.sent = []
