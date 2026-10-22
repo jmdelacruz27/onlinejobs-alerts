@@ -83,5 +83,13 @@ class Process(unittest.TestCase):
         self.assertEqual(state["2"], [])
 
 
+class SendTest(unittest.TestCase):
+    def test_send_test_hits_every_channel(self):
+        got = []
+        senders = {c: (lambda j, c=c: got.append((c, j["title"]))) for c in CFG["notify"]}
+        alerts.send_test(CFG, senders)
+        self.assertEqual(sorted(c for c, _ in got), ["discord", "telegram"])
+
+
 if __name__ == "__main__":
     unittest.main()
