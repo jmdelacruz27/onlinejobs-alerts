@@ -3,7 +3,7 @@ const fs = require('node:fs');
 
 const CFG = {
   include: [
-    'software developer', 'software engineer', 'web developer', 'website developer',
+    'developer', 'IT developer', 'IT specialist', 'IT website', 'software developer', 'software engineer', 'web developer', 'website developer',
     'full stack', 'frontend', 'backend', 'python', 'javascript', 'react', 'node',
     'QA', 'tester', 'software testing', 'devops', 'data analyst', 'IT support',
     'helpdesk', 'systems administrator', 'cybersecurity',

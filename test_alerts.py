@@ -112,5 +112,14 @@ class SendTest(unittest.TestCase):
         self.assertEqual(got, ["discord"])
 
 
+class RealConfig(unittest.TestCase):
+    def test_it_titles_match(self):
+        import tomllib
+        cfg = tomllib.loads(Path("config.toml").read_text(encoding="utf8"))
+        for title in ("IT Developer and IT Website Specialist", "IT Specialist", "Mobile Developer"):
+            self.assertTrue(alerts.matches(job("1", title), cfg), title)
+        self.assertFalse(alerts.matches(job("1", "Cold Caller Developer"), cfg))
+
+
 if __name__ == "__main__":
     unittest.main()
