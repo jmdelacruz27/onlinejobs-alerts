@@ -1,0 +1,8 @@
+# Edit lang ito para baguhin ang alerts. Hindi case-sensitive; buong salita ang hinahanap.
+include = [
+  "executive assistant", "virtual assistant", "operations", "admin", "administrative", "QA", "tester",
+  "software testing", "customer support", "project coordinator", "Notion", "ClickUp",
+  "CRM", "ERP", "tech VA", "website builder", "website developer", "automation",
+]
+exclude = ["cold caller", "cold calling", "sales closer", "appointment setter", "lead generation"]
+notify = ["telegram", "discord"]   # alisin ang isa kung ayaw

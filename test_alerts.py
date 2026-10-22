@@ -1,0 +1,87 @@
+import unittest
+from pathlib import Path
+
+import alerts
+
+CFG = {"include": ["virtual assistant", "admin", "QA", "operations"],
+       "exclude": ["cold caller", "appointment setter"],
+       "notify": ["telegram", "discord"]}
+
+
+def job(i, title, desc=""):
+    return {"id": i, "title": title, "rate": "$4/hour", "url": f"u{i}",
+            "posted": "2026-10-22 14:09", "text": f"{title} {desc}"}
+
+
+class Parse(unittest.TestCase):
+    def test_parse_real_sample(self):
+        jobs = alerts.parse(Path("sample.html").read_text(encoding="utf8"))
+        self.assertEqual(len(jobs), 4)
+        j = jobs[0]
+        self.assertEqual(j["id"], "1754319")
+        self.assertEqual(j["title"], "Virtual Assistant")
+        self.assertEqual(j["rate"], "$4.10/hour")
+        self.assertEqual(j["posted"], "2026-10-22 14:09")
+        self.assertEqual(j["url"], "https://www.onlinejobs.ph/jobseekers/job/virtual-assistant-1754319")
+
+    def test_parse_empty_page_raises(self):
+        with self.assertRaises(RuntimeError):
+            alerts.parse("<html></html>")
+
+
+class Filter(unittest.TestCase):
+    def test_include_match_case_insensitive(self):
+        self.assertTrue(alerts.matches(job("1", "VIRTUAL ASSISTANT needed"), CFG))
+
+    def test_no_include_no_match(self):
+        self.assertFalse(alerts.matches(job("1", "Video Editor"), CFG))
+
+    def test_exclude_beats_include(self):
+        self.assertFalse(alerts.matches(job("1", "Admin / Cold Caller"), CFG))
+
+    def test_whole_word_only(self):
+        self.assertFalse(alerts.matches(job("1", "Aquarium QAnon"), CFG))
+        self.assertFalse(alerts.matches(job("1", "Badminton coach"), CFG))
+        self.assertTrue(alerts.matches(job("1", "QA Tester"), CFG))
+
+
+class Process(unittest.TestCase):
+    def setUp(self):
+        self.sent = []
+        self.senders = {c: (lambda j, c=c: self.sent.append((c, j["id"]))) for c in CFG["notify"]}
+
+    def test_first_run_is_baseline_no_alerts(self):
+        state = alerts.process([job("1", "Virtual Assistant")], None, CFG, self.senders)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(state, {"1": []})
+
+    def test_new_match_alerts_every_channel_once(self):
+        state = alerts.process([job("2", "Virtual Assistant")], {"1": []}, CFG, self.senders)
+        self.assertEqual(sorted(self.sent), [("discord", "2"), ("telegram", "2")])
+        self.assertEqual(state["2"], [])
+
+    def test_no_duplicates_on_rerun(self):
+        state = alerts.process([job("2", "Virtual Assistant")], {"1": []}, CFG, self.senders)
+        self.sent.clear()
+        alerts.process([job("2", "Virtual Assistant")], state, CFG, self.senders)
+        self.assertEqual(self.sent, [])
+
+    def test_non_match_marked_seen_no_alert(self):
+        state = alerts.process([job("3", "Video Editor")], {"1": []}, CFG, self.senders)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(state["3"], [])
+
+    def test_one_channel_fails_other_still_sent_and_failed_retried(self):
+        def boom(j): raise OSError("discord down")
+        senders = {"telegram": self.senders["telegram"], "discord": boom}
+        state = alerts.process([job("2", "Virtual Assistant")], {"1": []}, CFG, senders)
+        self.assertEqual(self.sent, [("telegram", "2")])
+        self.assertEqual(state["2"], ["discord"])
+        self.sent.clear()
+        state = alerts.process([job("2", "Virtual Assistant")], state, CFG, self.senders)
+        self.assertEqual(self.sent, [("discord", "2")])
+        self.assertEqual(state["2"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
