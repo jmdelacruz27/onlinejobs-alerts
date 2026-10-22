@@ -1,6 +1,6 @@
 name: job-alerts
 on:
-  schedule: [{cron: "*/15 * * * *"}]
+  schedule: [{cron: "3,21,39,57 * * * *"}]
   workflow_dispatch:
     inputs:
       test: {type: boolean, default: false}
