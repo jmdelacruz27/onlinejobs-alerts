@@ -1,0 +1,153 @@
+{
+  "name": "OnlineJobs.ph Job Alerts",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Fetch listing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "https://www.onlinejobs.ph/jobseekers/jobsearch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "n3",
+      "name": "Parse, filter, dedupe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// EDIT KEYWORDS HERE (case-insensitive, whole words)\nconst CFG = {\n  \"include\": [\n    \"software developer\",\n    \"software engineer\",\n    \"web developer\",\n    \"website developer\",\n    \"full stack\",\n    \"frontend\",\n    \"backend\",\n    \"python\",\n    \"javascript\",\n    \"react\",\n    \"node\",\n    \"QA\",\n    \"tester\",\n    \"software testing\",\n    \"devops\",\n    \"data analyst\",\n    \"IT support\",\n    \"helpdesk\",\n    \"systems administrator\",\n    \"cybersecurity\",\n    \"automation\",\n    \"n8n\",\n    \"Zapier\",\n    \"Make.com\",\n    \"GPT\",\n    \"prompt engineer\",\n    \"chatbot\",\n    \"LLM\",\n    \"no-code\",\n    \"workflow\",\n    \"executive assistant\",\n    \"EA\"\n  ],\n  \"all_of\": [\n    [\n      \"tech VA\",\n      \"AI\"\n    ]\n  ],\n  \"exclude\": [\n    \"cold caller\",\n    \"cold calling\",\n    \"sales closer\",\n    \"appointment setter\",\n    \"lead generation\",\n    \"inside sales\",\n    \"video editor\",\n    \"bookkeeper\",\n    \"graphic designer\"\n  ]\n};\n\n// Pure logic, shared by the tests and by the n8n Code node (see build.js).\nconst BASE = 'https://www.onlinejobs.ph';\nconst KEEP = 2000; // ponytail: ids kept; the page shows ~30 newest, so plenty\n\nconst decodeEntities = (s) => s\n  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))\n  .replace(/&#(\\d+);/g, (_, d) => String.fromCodePoint(+d))\n  .replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_, n) => ({ amp: '&', lt: '<', gt: '>', quot: '\"', apos: \"'\", nbsp: ' ' }[n]));\nconst clean = (s) => decodeEntities(s.replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim();\n\nfunction parse(page) {\n  const jobs = [];\n  for (const m of page.matchAll(/<a href=\"(\\/jobseekers\\/job\\/[^\"]*?-(\\d+))\".*?<!-- End -->/gs)) {\n    const b = m[0];\n    const title = /<h4[^>]*>(.*?)(?:<span|<\\/h4>)/s.exec(b);\n    const rate = /<dd class=\"col\">(.*?)<\\/dd>/s.exec(b);\n    const posted = /Posted on ([\\d-]+ \\d\\d:\\d\\d)/.exec(b);\n    jobs.push({\n      id: m[2],\n      title: title ? clean(title[1]) : '',\n      rate: (rate && clean(rate[1])) || 'not stated',\n      posted: posted ? posted[1] : '',\n      url: BASE + m[1],\n      text: clean(b), // title + desc snippet + category tags\n    });\n  }\n  if (!jobs.length) throw new Error('no jobs parsed: site layout changed or blocked');\n  return jobs;\n}\n\nconst esc = (w) => w.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst has = (words, text) => words.some((w) => new RegExp('\\\\b' + esc(w) + '\\\\b', 'i').test(text));\n\nfunction matches(job, cfg) {\n  const t = job.text;\n  const wanted = has(cfg.include, t) || (cfg.all_of || []).some((g) => g.every((w) => has([w], t)));\n  return wanted && !has(cfg.exclude, t);\n}\n\n// seen: {id: 1} map, or null on first run (baseline: mark everything, send nothing)\nfunction decide(jobs, seen, cfg) {\n  const next = { ...(seen || {}) };\n  const toSend = [];\n  for (const j of jobs) {\n    if (!seen) { next[j.id] = 1; continue; }\n    if (!(j.id in next) && matches(j, cfg)) toSend.push(j);\n    next[j.id] = 1;\n  }\n  return { seen: Object.fromEntries(Object.entries(next).slice(-KEEP)), toSend };\n}\n\n\n\nconst store = $getWorkflowStaticData('global'); // persists only while the workflow is ACTIVE\nconst { seen, toSend } = decide(parse($input.first().json.data), store.seen || null, CFG);\nstore.seen = seen;\nreturn toSend.map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        680,
+        -80
+      ],
+      "parameters": {
+        "chatId": "YOUR_CHAT_ID",
+        "text": "={{ $json.title }}\nRate: {{ $json.rate }}\nPosted: {{ $json.posted }} PHT\n{{ $json.url }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "n5",
+      "name": "Discord",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        680,
+        80
+      ],
+      "parameters": {
+        "authentication": "webhook",
+        "content": "={{ $json.title }}\nRate: {{ $json.rate }}\nPosted: {{ $json.posted }} PHT\n{{ $json.url }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Fetch listing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch listing": {
+      "main": [
+        [
+          {
+            "node": "Parse, filter, dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse, filter, dedupe": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Manila"
+  }
+}
