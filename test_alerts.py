@@ -1,4 +1,6 @@
 import unittest
+import json
+from unittest.mock import patch
 from pathlib import Path
 
 import alerts
@@ -110,6 +112,16 @@ class SendTest(unittest.TestCase):
         senders = {c: (lambda j, c=c: got.append(c)) for c in CFG["notify"]}
         alerts.send_test(CFG, senders, only="discord")
         self.assertEqual(got, ["discord"])
+
+
+class DiscordMention(unittest.TestCase):
+    def test_everyone_ping_without_other_mentions(self):
+        j = job("1", "Developer @here <@123>")
+        with patch.dict(alerts.os.environ, {"DISCORD_WEBHOOK_URL": "https://example.com/webhook"}), patch.object(alerts, "_post") as post:
+            alerts.discord(j)
+        payload = json.loads(post.call_args.args[1])
+        self.assertEqual(payload["content"], "@everyone\n" + alerts._msg(j))
+        self.assertEqual(payload["allowed_mentions"], {"parse": ["everyone"], "users": [], "roles": []})
 
 
 class RealConfig(unittest.TestCase):

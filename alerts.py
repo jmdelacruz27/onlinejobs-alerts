@@ -88,7 +88,10 @@ def telegram(j):
 
 
 def discord(j):
-    _post(os.environ["DISCORD_WEBHOOK_URL"], json.dumps({"content": _msg(j)}).encode())
+    _post(os.environ["DISCORD_WEBHOOK_URL"], json.dumps({
+        "content": "@everyone\n" + _msg(j),
+        "allowed_mentions": {"parse": ["everyone"], "users": [], "roles": []},
+    }).encode())
 
 
 def send_test(cfg, senders, only=None):
