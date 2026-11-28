@@ -205,5 +205,13 @@ class ProcessWithAi(unittest.TestCase):
         self.assertNotIn("Why:", alerts._msg(job("2", "QA Tester")))
 
 
+class Workflow(unittest.TestCase):
+    def test_checks_out_latest_master_so_queued_runs_see_the_last_seen_json(self):
+        wf = Path(".github/workflows/alerts.yml").read_text(encoding="utf8")
+        self.assertRegex(wf, r"uses: actions/checkout@v4\s+with: \{ref: master\}")
+        self.assertIn("workflow_dispatch", wf)
+        self.assertIn("concurrency: job-alerts", wf)
+
+
 if __name__ == "__main__":
     unittest.main()
