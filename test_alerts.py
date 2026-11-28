@@ -133,5 +133,77 @@ class RealConfig(unittest.TestCase):
         self.assertFalse(alerts.matches(job("1", "Cold Caller Developer"), cfg))
 
 
+def groq_reply(content):
+    return json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+
+
+class AiCheck(unittest.TestCase):
+    J = job("7", "Sales Closer (uses CRM software)", "cold outreach")
+
+    def test_asks_groq_with_only_the_job_post_and_reads_the_answer(self):
+        with patch.dict(alerts.os.environ, {"GROQ_API_KEY": "k"}),              patch.object(alerts, "_post", return_value=groq_reply('{"relevant": false, "reason": "A sales role."}')) as post:
+            self.assertEqual(alerts.ai_check(self.J, {"ai_model": "m1"}), (False, "A sales role."))
+        url, data = post.call_args.args[:2]
+        self.assertEqual(url, "https://api.groq.com/openai/v1/chat/completions")
+        body = json.loads(data)
+        self.assertEqual(body["model"], "m1")
+        self.assertIn("Sales Closer", json.dumps(body["messages"]))
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer k")
+
+    def test_falls_back_to_keyword_match_when_groq_fails_or_answers_badly(self):
+        fallback = (True, alerts.FALLBACK)
+        with patch.dict(alerts.os.environ, {"GROQ_API_KEY": "k"}):
+            with patch.object(alerts, "_post", side_effect=OSError("429")):
+                self.assertEqual(alerts.ai_check(self.J, {}), fallback)
+            for bad in ("not json", '{"relevant": "yes", "reason": "x"}', '{"reason": "x"}'):
+                with patch.object(alerts, "_post", return_value=groq_reply(bad)):
+                    self.assertEqual(alerts.ai_check(self.J, {}), fallback, bad)
+
+    def test_missing_key_falls_back_without_calling_groq(self):
+        with patch.dict(alerts.os.environ, {}, clear=True), patch.object(alerts, "_post") as post:
+            self.assertEqual(alerts.ai_check(self.J, {}), (True, alerts.FALLBACK))
+        post.assert_not_called()
+
+
+class ProcessWithAi(unittest.TestCase):
+    def setUp(self):
+        self.sent, self.asked = [], []
+        self.senders = {c: (lambda j, c=c: self.sent.append((c, j["id"], j.get("why")))) for c in CFG["notify"]}
+
+    def check(self, verdict):
+        def f(j, cfg):
+            self.asked.append(j["id"])
+            return verdict
+        return f
+
+    def test_relevant_job_is_sent_with_the_reason(self):
+        state = alerts.process([job("2", "QA Tester")], {"1": []}, CFG, self.senders, self.check((True, "Manual QA for a web app.")))
+        self.assertEqual(sorted(self.sent), [("discord", "2", "Manual QA for a web app."), ("telegram", "2", "Manual QA for a web app.")])
+        self.assertEqual(state["2"], [])
+
+    def test_irrelevant_job_is_skipped_and_marked_seen(self):
+        state = alerts.process([job("2", "QA Tester")], {"1": []}, CFG, self.senders, self.check((False, "Sales role.")))
+        self.assertEqual(self.sent, [])
+        self.assertEqual(state["2"], [])
+
+    def test_keyword_misses_never_reach_groq(self):
+        alerts.process([job("3", "Video Editor")], {"1": []}, CFG, self.senders, self.check((True, "x")))
+        self.assertEqual(self.asked, [])
+
+    def test_channel_retry_keeps_the_reason_and_does_not_ask_groq_again(self):
+        def boom(j): raise OSError("discord down")
+        senders = {"telegram": self.senders["telegram"], "discord": boom}
+        state = alerts.process([job("2", "QA Tester")], {"1": []}, CFG, senders, self.check((True, "Web QA.")))
+        self.sent.clear()
+        state = alerts.process([job("2", "QA Tester")], state, CFG, self.senders, self.check((True, "other")))
+        self.assertEqual(self.sent, [("discord", "2", "Web QA.")])
+        self.assertEqual(self.asked, ["2"])
+        self.assertEqual(state["2"], [])
+
+    def test_message_shows_why_line(self):
+        self.assertTrue(alerts._msg({**job("2", "QA Tester"), "why": "Web QA."}).endswith("\nWhy: Web QA."))
+        self.assertNotIn("Why:", alerts._msg(job("2", "QA Tester")))
+
+
 if __name__ == "__main__":
     unittest.main()

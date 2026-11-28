@@ -19,3 +19,6 @@ exclude = [
   "inside sales", "video editor", "bookkeeper", "graphic designer",
 ]
 notify = ["telegram", "discord"]
+
+# AI check (Groq). Palitan kung may mas bagong model sa console.groq.com/docs/models
+ai_model = "openai/gpt-oss-20b"
